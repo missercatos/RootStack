@@ -1,5 +1,6 @@
 {
   "cssTheme": "Tokyo Night",
   "theme": "obsidian",
-  "accentColor": ""
+  "accentColor": "",
+  "showRibbon": true
 }

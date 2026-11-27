@@ -2,15 +2,33 @@
 
 建议先阅读: [[G_容器_Container|容器概览]], [[E_栈_Stack|栈]]（递归与栈的关系），[[F_队列_Queue|队列]]（层序遍历依赖队列）
 
+ps:
+因为输入法问题，在编写本章的时候出现了“节点”和“结点”
+其本意都是指向“结点”，虽然本意相同，都指代"Node"但是在图论中使用“节点”更多
+在数据结构内部，强调层级关系和连接的结构应该使用“结点”
+
 ---
 
 ## 原理
 
 树（Tree）是计算机科学中最丰富的非线性结构。它是递归定义的自然体现——一棵树的子树仍然是树。这种自相似性使得递归成为树操作的首选范式。
 
+## 定义
+**树是n（n是非负数）个节点的有限集，当n=0时，则称为空树**
+在任何非空树中必须满足有且仅有一个特殊节点称为根节点
+当n>1的时候，除根节点外的其余节点可以分为m个互补相交的有限集，其中每个集合本身又是一棵树，被称为子树
+
+树的定义是递归的——在定义中引用了自身，树是一种典型的递归数据结构
+从逻辑上看，树是一种分层结构具有以下特征：
+* 1 根节点没有前驱，除根节点外的每个节点都有一个前驱
+* 2  所有节点均可拥有零个或多个后继
+
+树适用于所有具有层次结构的数据
+
+
 ### 树在哪里
 
-文件系统是一棵倒挂的树——根目录 `/` 在顶部，子目录层层展开。编译器把源代码解析成抽象语法树（AST），每个表达式是一棵子树。HTML 的 DOM 是一棵树——`<html>` 是根，每个标签是子节点，CSS 选择器沿着树路径匹配。数据库的 B+ 树索引让百万行查询从全表扫描的 $O(n)$ 降到 $O(\log n)$。这些场景的共同主题——**层次关系的自然表达与高效检索**——正是树的核心用武之地。
+文件系统是一棵倒挂的树——根目录 `/` 在顶部，子目录层层展开。编译器把源代码解析成抽象语法树（AST），每个表达式是一棵子树。HTML 的 DOM 是一棵树——`<html>` 是根，每个标签是子节点，CSS 选择器沿着树路径匹配。数据库的 B+ 树索引让百万行查询从全表扫描的 $O(n)$ 降到 $O(\log n)$。
 
 ### 术语体系
 
@@ -21,11 +39,12 @@
 graph TD
     ROOT["Root 深度=0"] --> A["A 深度=1"]
     ROOT --> B["B 深度=1"]
-    A --> C["C d=2"]
-    A --> D["D d=2"]
-    B --> E["E d=2"]
-    C --> F["F d=3"]
-    C --> G["G d=3"]
+    A --> C["C 深度=2"]
+    A --> D["D 深度=2"]
+    B --> E["E 深度=2"]
+    B --> S["S 深度=2"]
+    C --> F["F 深度=3"]
+    C --> G["G 深度=3"]
     style ROOT fill:#4a90d9,color:#fff
     style A fill:#5ba3e6,color:#fff
     style B fill:#5ba3e6,color:#fff
@@ -39,28 +58,161 @@ graph TD
 节点 F 的高度 = 0 (叶子), 节点 A 的高度 = 2, 树的高度 = 3
 节点 F 的深度 = 3 (从根起的边数)
 
-| 术语 | 定义 | 例（以 F 为参考） |
-|------|------|---------|
-| 深度（Depth） | 从根到该节点的边数 | 3 |
-| 高度（Height） | 该节点到最深叶子的边数 | 0（叶子） |
-| 层（Level） | 深度 + 1 | 第 4 层 |
-| 平衡因子（BF） | 左子树高度 - 右子树高度 | — |
+| 术语          | 定义                                                      | 例（与节点相关的以 F 为参考）                                  |
+| ----------- | ------------------------------------------------------- | ------------------------------------------------- |
+| 深度          | 从根到该节点的边数(有些教材是结点数)                                     | 3                                                 |
+| 高度          | 该节点到最深叶子的边数<br>（有些教材是结点数，那么应该是边数+1）                     | 0（叶子）                                             |
+| 树的高度        | 从根节点到最深叶子的边数（或结点数）                                      | 本树高度为3                                            |
+| 层次          | 深度 + 1                                                  | 第 4 层,从1开始计数，根是第1层                                |
+| 平衡因子        | 左子树高度 - 右子树高度                                           | —                                                 |
+| 节点的度        | 节点的子节点个数                                                | 零度，也是叶子判断标准                                       |
+| 树的度         | 树中所有节点的度的最大值为树的度                                        | 不做讨论，本树的度是2，<br>数的度可以作为判断x叉树的标准。比如二叉树的度就是2        |
+| 路径          | 一个节点到另一个节点所经过的节点序列                                      | 从F到根节点路径为：<br>F-C-A-Root                          |
+| 路径长度        | 这条路径上边的数量                                               | 上方路径长度为4，直接计算为路径上节点总数-1                           |
+| 子节点         | 节点向下延伸的节点。<br>或者说从该节点到叶子节点的路径上的下一个节点                    | F是C的子节点<br>G也是C的子节点                               |
+| 父节点         | 节点向上汇集的节点<br>或者说从根节点到该节点的路径中上一步的节点。<br>该节点到根节点的路径下一步的节点 | C是F和G的父节点                                         |
+| 分支节点        | 有子节点的节点<br>直观的说就是非叶子节点                                  | F不是分支节点                                           |
+| 叶子节点        | 没有子节点的节点<br>直观的看是末端的节点                                  | F是叶子节点                                            |
+| 有序树         | 树中各个节点从左到右具有固定次序，不可更换                                   | 假如上图的是有序树，若交换某节点的子节点位置则得到不同的树                     |
+| 无序树         | 相对有序树对立                                                 | 如果更换子节点位置其树的性质不变为无序树                              |
+| 满树<br>(完美树) | 除了叶子结点以外的所有结点都是相同度数的树,又被称为完美树<br>度数为2的完全树则为满二叉树         | 没有色彩的S节点，如果存在的话则是一个满二叉树                           |
+| 完全树         | 高度为h且包含n个结点的树，当且仅当其中每个结点的高度为h的满树中编号1~n意义对应的树            | 假如去掉S，发现剩下部分Root-ABCDEFG排列顺序相同，则相对于上方的满二叉树是个完全二叉树 |
+| 森林          | 带有多个树（多个根结点）的统一有限结构                                     | 如果存在多个这样的树，则他们组成森林                                |
 
-### 二叉树的性质与计算公式
+PS：关于叶子结点定义，最口语最常识化的解释就是末端的结点。
+上方从高度和深度以及度三个角度公式化解释叶子结点。高度和深度的定义有争议，因此最合规的叶子结点的定义其实是度为0的结点
+##### 国内教材常用的一些本土化基本术语：
+祖先：一个节点的根节点路径上的所有节点
+子孙：一个节点的路径上的叶子节点中途的所有节点
+双亲：一个节点的父节点（直接相连，路径为1）
+孩子：一个节点的子节点（直接相连，路径为1）
+兄弟：有同一个父节点的两个或多个节点
+堂兄弟：父节点在同一层的节点们，路径不一定为1
 
-这一节是选择题的"公式库"。先约定：**层从 1 开始**（根在第 1 层）；若题目把高度定义为"边的条数"，则高度 $h$ 对应层数 $h+1$，套公式前先看题目约定。
+### 树的通用性质
+除了根结点以外，树中任一结点最多只与上一层的一个结点存在直接关联，根结点无上层结点。
+因此在包含有n个结点的树中，包含n-1条边。同理，一个具有n个结点的森林，具有m个树，则边的总数为n-m
 
+#### 结点和度的分析关系
+* 1 树的结点数等于所有结点的度数+1
+
+因为每个节点与其孩子相连只有一条边，所以所有节点的度数之和为整棵树的边数，根据上方的性质，边数=节点数n-1，则*节点数n=边数+1*
+
+* 2 *度为m的树中，第i层至多有$m^{i-1}$个结点（i>0)*，或者说在度为m的完全树中，第i层有$m^{i-1}$ 个结点
+
+观察规律，每一层的结点数量相比与上一层翻了m倍，呈现指数增加。第一层固定为1,正好呈现个数为$m^{0}$ 
+
+
+* 3 高度为h,度为m的满树有$(m^{h}-1)/(m-1)$ 结点，或者说，这样的非完全树，*至多有$(m^{h}-1)/(m-1)$ 结点*
+
+因为每一层的结点数量满足$n_{i}=m^{i-1}$ 的等比数列形式，因此可以使用等比数列的求和公式计算i=h的时候的等比数列的和
+
+* 4 度为m，具有n个结点的树，最小高度为$h=\log_m (n(m-1)+1)$ 
+  或者说度为m，具有n个结点的满树，高度为$h=\log_m (n(m-1)+1)$ 
+
+基本思路是前h-1层都是饱和的，前h-1层最多有$(m^{h-1}-1)/(m-1)$ 个结点，因此
+$(m^{h-1})/(m-1)<n<=(m^h-1)/(m-1)$ ，即$h-1< \log_m (n(m-1)+1)<=h$
+因此$h_{min}=\log_m (n(m-1)+1)$ ，如果是满树，则确定是$h=\log_m (n(m-1)+1)$
+
+* 5 度为m，具有n个结点的树的最大高度h为n-m+1，有些教材是h=n-m,看对于高度的定义
+
+最优考虑，只有一层的度数为m，其有m个孩子，其余都是1,高度是从根节点到叶子节点的边数，去掉那一层的多余结点。如果高度定义为边数则为n-m,如果定义为结点数则为n-m+1
+同时可以逆推出来，高度为h的树，度为m，最少有结点数n=h+m  （或n=h+m-1)
+
+
+*首先要记住的是，度就是指的已经拥有的边数，而总度数+1为总结点数，这是普遍规律*
+
+一个比较常见的题目如：
+在一棵度为4的树中，度为4的结点20个，度为3的结点10个，度为2的结点1个，度为1的结点10个，问有多少个叶子结点。
+
+常见解法如下：
+总结点数为边数+1，边数为度数。所以总结点数为总度数+1
+设定度为i的结点记为$n_i$ 因此度为4的树总结点数为$\sum_{i=0}^{4} n_i$
+叶子结点记录为$n_0$ 
+度为i的结点有m个，则一共有度数为$i*m$ ,对应题目里的$4*20$以及$3*10$这些
+所以总的等式来看为$n_4+n_3+n_2+n_1+n_0$=$4*20+3*10+2*1+1*10+0*n_0$
+可以计算出$n_0=82$
+
+
+### 二叉树
+二叉树是特殊的树，也是最熟知，最常用的树型数据结构
+其度为2,分为左右子树，左右孩子。
+*核心特性：每个结点最多至多拥有两棵子树，且这两棵字数具有明确的左右之分，其次序是固定的，不可交换*
+可知，二叉树是一颗有序树，明确区分了左右子树，次序固定
+```mermaid
+graph TD
+    ROOT["根"] --> A["左子树"]
+    ROOT --> B["右子树"]
+```
+当然具备树的前置性质，存在空树，只有根的树，只有左子树，只有右子树这几种情况。
+
+PS:这一节是选择题的"公式库"。先约定：**层从 1 开始**（根在第 1 层）；若题目把高度定义为"边的条数"，则高度 $h$ 对应层数 $h+1$，套公式前先看题目约定。上方有解释了一些争议现象。这是第一需要考虑情况，注意观察题目或给定树的定义问题。其次，第二注意是题目有意误导设计
+
+### 特殊的二叉树
+主要谈论的几种特殊二叉树，有
+满二叉树(完美二叉树），完全二叉树，二叉排序树(又叫二叉搜索树），平衡二叉树，正则二叉树（严格二叉树），线索二叉树，哈夫曼树（最优二叉树）,二叉索引树（树状数组）
+表达式树，笛卡尔树，区间查询树，决策树，哈希树，字典树（前缀树），B/B+树。
+
+笼统说一下，只要满足有度为2,分左右的树都是二叉树，特殊的二叉树是在普通二叉树的基础上增加限制和特性划分。
+
+*常考的有哈夫曼树，完全二叉树，平衡二叉树这三类。会在其他小节或章节里有详细的解释。要知道的是，很多树在其他特征会满足其他大类的性质，比如二叉堆，在形态上属于完全二叉树，二性质上属于平衡二叉树，其自身也是一个类目。二叉树本身就是一个超集类目，内容很多，考试中常见的基础二叉树和基础的推广是很简单的内容，这里会重点讲解，且会标注清楚考点*
+
+剩下的根据形态，用途进行分大类。
+正则二叉树，满二叉树，完全二叉树这类是按照形态划分。
+二叉搜索树，线索二叉树，哈夫曼树，表达式树，笛卡尔树这类是按照用途划分
+平衡二叉树独属一个大类：红黑树，自平衡二叉树，树堆，伸展树，优化红黑树（AA树），偏树
+区间查询树一个大类:线段树，区间树，二叉索引树，增广二叉树等
+增强结构树一个大类：增广二叉树，哈希树等
+其他特殊情况，比如B树，字典树，前缀树
+
+在这一节里优先解释的内容有以下这些：正则二叉树，满二叉树，最优二叉树，表达式树，平衡二叉树概论，二叉索引树，二叉搜索树，笛卡尔树，决策树，二叉堆。至于字典树，B+树会在后续的章节进行解释。
+
+#### 形态上划分
+##### 满二叉树/完全二叉树（简介）
+首先解释满二叉树，满二叉树是指除了叶子节点以外的每一个结点的度都是2的二叉树。是最基础，最完善的二叉树，属于理想情况，因此考查面比较少，可以利用的地方也比较少，但是可以用于对二叉树的完善评判上。
+满二叉树是一种特殊的完全二叉树，在下方会具体的去讲解完全二叉树。
+```mermaid
+graph TD 
+	Root[根] --> A
+	Root --> B
+	A --> C
+	A --> D
+	B --> E
+	B --> F
+	
+```
+以上是一个标准的满二叉树
+而相对的，一个完全二叉树则可以如下：
+```mermaid
+graph TD
+Root --> A
+Root --> B
+A --> C
+A --> D
+B --> E
+```
+##### 正则二叉树
+即没有度为1的节点。
+
+
+
+### 二叉树的性质
 **（1）基本性质**
+如果记住上方树的性质的话，可以清楚发现将m设定为了2
 
-| 性质 | 公式 | 说明 |
-|------|------|------|
-| 第 $i$ 层最多结点数 | $2^{i-1}$ | $i\ge1$ |
-| 层数为 $h$ 的二叉树最多结点数 | $2^h-1$ | 即满二叉树 |
-| 叶子数与度为 2 的结点数 | $n_0=n_2+1$ | **最高频**，直接秒杀 |
-| 结点总数 | $n=n_0+n_1+n_2$ | 二叉树只有 0/1/2 度 |
-| 边数 | $n-1=n_1+2n_2$ | 每条边对应一个孩子 |
+| 性质                | 公式              | 说明            |
+| ----------------- | --------------- | ------------- |
+| 第 $i$ 层最多结点数      | $2^{i-1}$       | $i\ge1$       |
+| 层数为 $h$ 的二叉树最多结点数 | $2^h-1$         | 即满二叉树         |
+| 叶子数与度为 2 的结点数     | $n_0=n_2+1$     | 最高频           |
+| 结点总数              | $n=n_0+n_1+n_2$ | 二叉树只有 0/1/2 度 |
+| 边数                | $n-1=n_1+2n_2$  | 每条边对应一个孩子     |
 
-> $n_0=n_2+1$ 的推导：设结点总数 $n=n_0+n_1+n_2$；除根外每个结点都有一条来自双亲的边，故边数 $=n-1$；另一方面边数 $=n_1+2n_2$。联立得 $n_0+n_1+n_2-1=n_1+2n_2$，即 $n_0=n_2+1$。
+> $n_0=n_2+1$ 的推导：
+> 设结点总数 $n=n_0+n_1+n_2$；
+> 除根外每个结点都有一条来自双亲的边，故边数 $=n-1$；
+> 另一方面边数 $=n_1+2n_2$。
+> 联立得 $n_0+n_1+n_2-1=n_1+2n_2$，即 $n_0=n_2+1$。
 
 **（2）完全二叉树**
 
@@ -72,7 +224,15 @@ graph TD
 | 双亲/孩子编号（根为 1）| 双亲 $\lfloor i/2\rfloor$；左孩子 $2i$；右孩子 $2i+1$ |
 | 顺序存储所需最大下标 | 层数 $h$ 的斜树可达 $2^h-2$ |
 
-**完全二叉树叶子数的快速算法**：先求层数 $h=\lfloor\log_2 n\rfloor+1$，最后一层结点数 $m=n-(2^{h-1}-1)$；最后一层的父结点数为 $\lceil m/2\rceil$（即第 $h-1$ 层中有孩子的结点数）。第 $h-1$ 层共有 $2^{h-2}$ 个结点，其中叶子数为 $2^{h-2}-\lceil m/2\rceil$。总叶子数 $=m+\big(2^{h-2}-\lceil m/2\rceil\big)$。例：$n=1001$，$h=10$，$m=490$，$\lceil m/2\rceil=245$，叶子 $=490+(256-245)=501$。
+*完全二叉树叶子数的快速算法（常见考点）*：
+先求层数 $h=\lfloor\log_2 n\rfloor+1$，
+最后一层结点数 $m=n-(2^{h-1}-1)$；
+最后一层的父结点数为 $\lceil m/2\rceil$（即第 $h-1$ 层中有孩子的结点数）。
+第 $h-1$ 层共有 $2^{h-2}$ 个结点，
+其中叶子数为 $2^{h-2}-\lceil m/2\rceil$。
+总叶子数 $=m+\big(2^{h-2}-\lceil m/2\rceil\big)$。
+
+例：$n=1001$，$h=10$，$m=490$，$\lceil m/2\rceil=245$，叶子 $=490+(256-245)=501$。
 
 **（3）二叉链表空指针数**
 
@@ -261,7 +421,7 @@ graph TD
 
 **自测**：前序 `[1,2,4,5,3,6,7]` + 中序 `[4,2,5,1,6,3,7]`，画出二叉树。
 
-> 答案：即正文遍历手算轨迹中的完全二叉树——根 1，左子树(2,4,5)，右子树(3,6,7)。
+ 答案：即正文遍历手算轨迹中的完全二叉树——根 1，左子树(2,4,5)，右子树(3,6,7)。
 
 ### 遍历序列的推导与性质
 
@@ -450,36 +610,36 @@ graph TD
 
 给定 BST `[15, 6, 18, 3, 7, 17, 20, 2, 4, 13, 9]`，删除 6 后画出新树（写出所用情况）。
 
-> 答案：
->
-> 6 有左子(3)和右子(7) → 情况 3。中序后继 = 右子树最小值 = 7。
-> 用 7 替换 6，删除原 7（叶子）。
-> ```mermaid
-> graph TD
->     N15["15"] --> N7["7"]
->     N15 --> N18["18"]
->     N7 --> N3["3"]
->     N18 --> N17["17"]
->     N18 --> N20["20"]
->     N3 --> N2["2"]
->     N3 --> N4["4"]
-> ```
-> 右子树：13 和 9 仍在 15 的左子树中——等一下，需要重新检查原始树的结构。
->
-> 更正：原始 BST 中 13 在 18 的左子树路径上（15→18→17→13 不对）。按 BST 性质，13 < 15 应在 15 的左子树。实际原始树为：15(根), 左子树(6→3→(2,4), 7→(...)), 右子树(18→17, 20)。13 应在 15 的左子树中——它大于 6 小于 15，所以在 6 的右子树中。6 的右子树有 7 和 13。13 > 7 所以在 7 的右子树。删除 6 后 7 替上来，13 仍在 7 的右子树：
->
-> ```mermaid
-> graph TD
->     N15["15"] --> N7["7"]
->     N15 --> N18["18"]
->     N7 --> N3["3"]
->     N7 --> N13["13"]
->     N18 --> N17["17"]
->     N18 --> N20["20"]
->     N3 --> N2["2"]
->     N3 --> N4["4"]
-> ```
-> 情况 3（双子）：用中序后继 7 替换 6。
+答案：
+
+ 6 有左子(3)和右子(7) → 情况 3。中序后继 = 右子树最小值 = 7。
+ 用 7 替换 6，删除原 7（叶子）。
+ ```mermaid
+ graph TD
+     N15["15"] --> N7["7"]
+     N15 --> N18["18"]
+     N7 --> N3["3"]
+     N18 --> N17["17"]
+     N18 --> N20["20"]
+     N3 --> N2["2"]
+     N3 --> N4["4"]
+ ```
+右子树：13 和 9 仍在 15 的左子树中——等一下，需要重新检查原始树的结构。
+
+ 更正：原始 BST 中 13 在 18 的左子树路径上（15→18→17→13 不对）。按 BST 性质，13 < 15 应在 15 的左子树。实际原始树为：15(根), 左子树(6→3→(2,4), 7→(...)), 右子树(18→17, 20)。13 应在 15 的左子树中——它大于 6 小于 15，所以在 6 的右子树中。6 的右子树有 7 和 13。13 > 7 所以在 7 的右子树。删除 6 后 7 替上来，13 仍在 7 的右子树：
+
+```mermaid
+ graph TD
+  N15["15"] --> N7["7"]
+  N7 --> N3["3"]
+  N7 --> N13["13"]
+  N18 --> N17["17"]
+  N18 --> N20["20"]
+  N3 --> N2["2"]
+  N3 --> N4["4"]
+```
+
+ 情况 3（双子）：用中序后继 7 替换 6。
 
 **BST 退化的致命性**：
 
@@ -558,21 +718,21 @@ graph TD
 
 插入序列 `[10, 20, 30, 25, 28, 27]`，画出每次插入后的 AVL 树并标注旋转类型。
 
-> 答案：
->
-> ① 插入 10：`(10)` — BF=0
->
-> ② 插入 20：`(10,(20))` — BF(10)=-1
->
-> ③ 插入 30：`(10,(20,(30)))` — BF(10)=-2，RR → 左旋 → `(20,(10),(30))`
->
-> ④ 插入 25：`(20,(10),(30,(25)))` — BF(30)=-1, BF(20)=-1
->
-> ⑤ 插入 28：`(20,(10),(30,(25,(28))))` — BF(30)=-2，RR → 左旋 → `(20,(10),(28,(25),(30)))`，BF(20)=-1 OK
->
-> ⑥ 插入 27：`(20,(10),(28,(25,(27)),(30)))` — BF(28)=1, BF(20)=-1 → OK 无需旋转
->
-> 旋转汇总：第 3 步 LL 一次，第 5 步 RR 一次，第 6 步 RR 两次，第 7 步 RR 一次，共 **4 次旋转**。
+答案：
+
+插入 10：`(10)` — BF=0
+
+ 插入 20：`(10,(20))` — BF(10)=-1
+
+ 插入 30：`(10,(20,(30)))` — BF(10)=-2，RR → 左旋 → `(20,(10),(30))`
+
+插入 25：`(20,(10),(30,(25)))` — BF(30)=-1, BF(20)=-1
+
+ 插入 28：`(20,(10),(30,(25,(28))))` — BF(30)=-2，RR → 左旋 → `(20,(10),(28,(25),(30)))`，BF(20)=-1 OK
+
+  插入 27：`(20,(10),(28,(25,(27)),(30)))` — BF(28)=1, BF(20)=-1 → OK 无需旋转
+
+ 旋转汇总：第 3 步 LL 一次，第 5 步 RR 一次，第 6 步 RR 两次，第 7 步 RR 一次，共 **4 次旋转**。
 
 **AVL 高度上界的推导**：
 
@@ -992,19 +1152,18 @@ graph TD
 
 二叉树中序序列为 `G, D, H, B, E, A, C, F`。① 画出线索二叉树（标注 ltag/rtag）。② 写出从节点 G 出发沿线索遍历的序列。
 
-> 答案：
->
-> ① 线索（ltag=1 表示线索，rtag=1 表示线索）：
-> - G: left=NULL(ltag=1,无前驱), right=D(rtag=1,后继)
-> - D: left=G(ltag=1,前驱), right=H(rtag=1,后继)
-> - H: left=D(ltag=1,前驱), right=B(rtag=1,后继)
-> - B: left=D(ltag=1,前驱), right=E(rtag=1,后继)
-> - E: left=B(ltag=1,前驱), right=A(rtag=1,后继)
-> - A: left=B(ltag=1,前驱), right=C(rtag=1,后继)
-> - C: left=A(ltag=1,前驱), right=F(rtag=1,后继)
-> - F: left=C(ltag=1,前驱), right=NULL(rtag=1,无后继)
->
-> ② 从 G 出发沿线索遍历：G → D → H → B → E → A → C → F
+答案：
+
+ 线索（ltag=1 表示线索，rtag=1 表示线索）：
+- G: left=NULL(ltag=1,无前驱), right=D(rtag=1,后继)
+ - D: left=G(ltag=1,前驱), right=H(rtag=1,后继)
+- H: left=D(ltag=1,前驱), right=B(rtag=1,后继)
+ - B: left=D(ltag=1,前驱), right=E(rtag=1,后继)
+- E: left=B(ltag=1,前驱), right=A(rtag=1,后继)
+ - A: left=B(ltag=1,前驱), right=C(rtag=1,后继)
+ - C: left=A(ltag=1,前驱), right=F(rtag=1,后继)
+ - F: left=C(ltag=1,前驱), right=NULL(rtag=1,无后继)
+ 从 G 出发沿线索遍历：G → D → H → B → E → A → C → F
 
 **线索树中找前驱 / 后继的规则（中序线索）**
 
@@ -1015,9 +1174,8 @@ graph TD
 | 第一个访问的结点 | 从根出发一路向左，走到 `ltag==1` 的结点 |
 | 最后一个访问的结点 | 从根出发一路向右，走到 `rtag==1` 的结点 |
 
-> 口诀：**前驱在左子树的最右，后继在右子树的最左**；只有孩子为空时才用线索。
->
-> **线索数 = 空指针数 = n+1**：$n$ 个结点有 $2n$ 个指针域，其中 $n-1$ 个指向孩子，剩下 $n+1$ 个空指针全部改成线索。线索二叉树的目的就是**加快找前驱/后继**，并能不用栈、不用递归地中序遍历。
+
+ **线索数 = 空指针数 = n+1**：$n$ 个结点有 $2n$ 个指针域，其中 $n-1$ 个指向孩子，剩下 $n+1$ 个空指针全部改成线索。线索二叉树的目的就是**加快找前驱/后继**，并能不用栈、不用递归地中序遍历。
 
 **哈夫曼树**（Huffman Tree）：贪心构造的最优前缀编码二叉树。权值最小的两个节点不断合并为新节点，最终形成一棵最优的二叉树——高频字符靠近根，低频字符在深层。这是数据压缩的基础算法。
 
@@ -1066,26 +1224,27 @@ graph TD
 
 频率表：A=27, B=8, C=15, D=15, E=30, F=5。构建哈夫曼树并写出 F 和 B 的编码。
 
-> 答案：
->
-> 步骤：F(5)+B(8)→13；13+C(15)→28；D(15)+A(27)→42；28+E(30)→58；42+58→100
->
-> ```mermaid
-> graph TD
->     ROOT["(100)"] --> N42["(42)"]
->     ROOT --> N58["(58)"]
->     N42 --> D["D=15"]
->     N42 --> A["A=27"]
->     N58 --> N28["(28)"]
->     N58 --> E["E=30"]
->     N28 --> N13["(13)"]
->     N28 --> C["C=15"]
->     N13 --> F["F=5"]
->     N13 --> B["B=8"]
-> ```
->
-> F 的编码：**1000**（根→右→左→左→左）
-> B 的编码：**1001**（根→右→左→左→右）
+
+ 步骤：F(5)+B(8)→13；13+C(15)→28；D(15)+A(27)→42；28+E(30)→58；42+58→100
+
+```mermaid
+  graph TD
+     ROOT["(100)"] --> N42["(42)"]
+     ROOT --> N58["(58)"]
+     N42 --> D["D=15"]
+     N42 --> A["A=27"]
+     N58 --> N28["(28)"]
+     N58 --> E["E=30"]
+         N28 --> N13["(13)"]
+    N28 --> C["C=15"]
+    N13 --> F["F=5"]
+    N13 --> B["B=8"]
+```
+
+
+
+F 的编码：**1000**（根→右→左→左→左）
+B 的编码：**1001**（根→右→左→左→右）
 
 #### 哈夫曼树的拓展与性质
 
@@ -1129,11 +1288,11 @@ $$
 - 判断方法：把编码按长度排序，逐对检查短码是否为长码的前缀；或把编码建成 Trie，若某个编码结点还有孩子，则它不是前缀码。
 - **译码**：从哈夫曼树根出发，读 0 走左、读 1 走右，到达叶子就输出该字符并回到根，继续读下一位。
 
-> 例：编码集 `{0, 1, 00, 11}` 不是前缀码（`0` 是 `00` 的前缀，`1` 是 `11` 的前缀）；`{0, 10, 110, 111}` 是前缀码。
+例：编码集 `{0, 1, 00, 11}` 不是前缀码（`0` 是 `00` 的前缀，`1` 是 `11` 的前缀）；`{0, 10, 110, 111}` 是前缀码。
 
 ## 高频考点（含真题与典型例题）
 
-> 这一节把树与二叉树的选择题考点集中起来：先给结论，再给真题与典型例题。题目按考点分组，只讲思路，不引用题号。
+这一节把树与二叉树的选择题考点集中起来：先给结论，再给真题与典型例题。题目按考点分组，只讲思路，不引用题号。
 
 ### 概念考点速记
 
@@ -1216,7 +1375,7 @@ $$
 
 > 选择口径：**内存中有序容器**优先红黑树（插删多）或 AVL（查找多）；**磁盘上的索引**优先 B+ 树（树矮、IO 少、范围查询快）。详见 [[M_红黑树_RedBlackTree|红黑树]]、[[N_B树_BTree|B 树/B+ 树]]。
 
-**8. AVL 四种旋转速记**
+**8. AVL 四种旋转**
 
 | 失衡类型 | 判断（新结点插入位置）| 操作 |
 |----------|------------------------|------|
@@ -1225,13 +1384,12 @@ $$
 | LR | 左子树的**右**子树 | 先对左孩子**左旋**，再对失衡结点**右旋** |
 | RL | 右子树的**左**子树 | 先对右孩子**右旋**，再对失衡结点**左旋** |
 
-> 口诀：**LL 右旋、RR 左旋、LR 先左后右、RL 先右后左**。判断时看"从失衡结点往下走两步"的方向：同向为 LL/RR，异向为 LR/RL。
-
+ 
 ### 真题与典型例题
 
 #### 一、树、森林与二叉树的转换
 
-```text
+```txt
 QUIZ
 question: 把一棵树转换为二叉树后，这棵二叉树的形态是（ ）。
 A: 唯一的
@@ -1455,7 +1613,7 @@ explanation: 先递归交换左右子树，再交换当前结点的左右孩子�
 
 #### 四、线索二叉树
 
-```text
+```meraid
 QUIZ
 question: 若 X 是二叉中序线索树中一个有左孩子的结点，且 X 不为根，则 X 的前驱为（ ）。
 A: X 的双亲
@@ -1569,20 +1727,8 @@ E: 以上都不是
 answer: E
 explanation: 完全二叉树只保证"形状"，不保证堆序、BST 序或平衡性；堆一定是完全二叉树，但反过来不成立。这类题若选项中没有"以上都不是"，要警惕题目本身不严谨。
 ```
----
 
-## 各语言标准库对比
-
-| 语言 | 树 / 平衡树容器 | 说明 |
-|------|----------------|------|
-| C | 无（手写）| 标准库不提供树容器，需手写 BST/AVL |
-| C++ | `std::map` / `std::set`（红黑树）| 有序关联容器，查找/插入/删除 $O(\log n)$ |
-| Java | `TreeMap` / `TreeSet`（红黑树）| 有序 Map/Set；`HashMap` 是哈希表 |
-| Python | 无内置平衡树 | `dict` 是哈希表；需要有序树可用 `sortedcontainers` |
-| Rust | `BTreeMap` / `BTreeSet` | 标准库用 B 树实现有序映射 |
-| Go | 无内置 | 需手写或用第三方库 |
-
-> 工程结论：**需要有序遍历/范围查询时选平衡树，只需要键值查找时选哈希表**。C++/Java 的 `map` 是红黑树，Rust 的 `BTreeMap` 是 B 树——都是"有序 + $O(\log n)$"的不同实现。
+**需要有序遍历/范围查询时选平衡树，只需要键值查找时选哈希表**。C++/Java 的 `map` 是红黑树，Rust 的 `BTreeMap` 是 B 树——都是"有序 + $O(\log n)$"的不同实现。
 
 ---
 
@@ -1596,7 +1742,7 @@ explanation: 完全二叉树只保证"形状"，不保证堆序、BST 序或平�
 
 ---
 
-## 练习
+题目（旧版练习题）
 
 | 题号 | 题目 | 说明 |
 |------|------|------|
@@ -1607,27 +1753,104 @@ explanation: 完全二叉树只保证"形状"，不保证堆序、BST 序或平�
 | [105](https://leetcode.cn/problems/construct-binary-tree-from-preorder-and-inorder-traversal/) | 从前序与中序构造二叉树 | 前序+中序重建 |
 | [222](https://leetcode.cn/problems/count-complete-tree-nodes/) | 完全二叉树的节点个数 | 树的性质 |
 
-### 核心推演清单
 
-练习题与上面的 LeetCode 互补——侧重手算推演，全部在正文中带完整答案：
+### 查阅文献资料如下：
 
-| 自测 | 位置 | 内容 |
-|------|------|------|
-| 遍历序列 ×1 问 | 遍历手算轨迹节 | 四种遍历的序列输出 |
-| 前序+中序重建 ×1 问 | 重建手算节 | 从序列画出二叉树 |
-| BST 删除 ×1 问 | BST 删除手算节 | 三种情况的逐步操作 |
-| AVL 建树 ×1 问 | AVL 建树手算节 | 逐步画树+标注旋转类型 |
-| 哈夫曼编码 ×1 问 | 哈夫曼手算节 | 构建树+写出编码 |
-| 树/森林转二叉树 | 转换节 | 左孩子右兄弟、根无右子树、右空指针 $n+1$ |
-| 性质公式 | 性质节 | $n_0=n_2+1$、层/高度上限、完全二叉树叶子数 |
-| 遍历序列互推 | 遍历性质节 | 前序+中序/后序+中序、前序+后序不唯一 |
-| 线索树前驱/后继 | 线索树节 | 左子树最右、右子树最左 |
-| 哈夫曼拓展 | 哈夫曼拓展节 | $2n-1$、$m$ 叉补虚叶、前缀码 |
 
-## 动手实验
+红黑树
+Guibas & Sedgewick, _A Dichromatic Framework for Balanced Trees_, FOCS 1978. DOI: `10.1109/SFCS.1978.3`。Semantic Scholar 与 Google Scholar 可获取 PDF。[](https://raw.githubusercontent.com/tamnd/algorithm/main/nodes/data-structures/balanced-trees/red-black-correspondence-with-2-3-4-trees/node.md#1)
 
-| 编号 | 题目 | 说明 |
-|:----:|------|------|
-| E1 | 四种遍历递归 vs 迭代 | 实现中序遍历的递归版和迭代版（用显式栈），对随机生成的 1000 节点 BST 分别执行并计时。对比递归的隐式栈和迭代的显式栈的性能差异 |
-| E2 | BST 退化的渐进分析 | 随机顺序插入 1..10000 到 BST，每插入 1000 个测量一次树高，画出"树高 vs 插入量"曲线。再以递增顺序（1,2,3...）插入同样值——观察退化链的高 = n。解释差距的数学来源 |
-| E3 | AVL 旋转计数 | 随机插入 1..10000 到 AVL，统计 LL/RR/LR/RL 四种旋转各自发生了多少次。验证 LR 和 RL 的发生频率是否显著低于 LL 和 RR |
+
+ AVL 树
+Adelson-Velskii & Landis, _An Algorithm for the Organization of Information_, _Doklady Akademii Nauk SSSR_, 146:263–266, 1962；英译见 _Soviet Mathematics Doklady_, 3:1259–1263, 1962。[](https://raw.githubusercontent.com/tamnd/algorithm/main/nodes/data-structures/balanced-trees/avl-tree/node.md#1)[](https://xlinux.nist.gov/dads/HTML/avltree.html)**LeetCode 110（平衡二叉树）** 
+**LeetCode 108（将有序数组转换为二叉搜索树）** 
+
+Splay 树
+Sleator & Tarjan, _Self-Adjusting Binary Search Trees_, _Journal of the ACM_, 32(3):652–686, 1985. PDF 可在 CMU 页面获取。[链接](https://raw.githubusercontent.com/cirosantilli/codex-wiki-md/refs/heads/master/self-adjusting-binary-search-trees-by-daniel-sleator-and-robert-tarjan.md)
+
+
+ 树堆
+Aragon & Seidel, _Randomized Search Trees_, FOCS 1989, pp. 540–546. PDF: `faculty.washington.edu/aragon/pubs/rst89.pdf`。[链接](https://faculty.washington.edu/aragon/treaps.html#1)[](https://dl.acm.org/doi/10.1109/SFCS.1989.63531#1)
+**CP-Algorithms: Treap (Cartesian tree)** [链接](https://cp-algorithms.com/data_structures/treap.html)
+**Codeforces847D（Dog Show）。**[847D](https://raw.githubusercontent.com/andy489/Fast_Algorithms_in_Data_Structures/refs/heads/main/README.md#2)
+**LeetCode 715（Range Module）** 
+
+
+
+替罪羊树
+Galperin & Rivest, _Scapegoat Trees_, SODA 1993, pp. 165–174. PDF 可在 MIT CSAIL 页面获取（`people.csail.mit.edu/rivest/pubs/GR93.pdf`）。
+
+
+AA 树
+Andersson, _Balanced Search Trees Made Simple_, WADS 1993, pp. 60–71. PDF: `user.it.uu.se/~arnea/ps/simp.pdf`。[论文链接](https://raw.githubusercontent.com/tidwall/aatree/main/README.md#1)[](https://raw.githubusercontent.com/tamnd/algorithm/main/nodes/data-structures/balanced-trees/aa-tree/node.md#1)
+
+
+笛卡尔树
+
+Vuillemin, _A Unifying Look at Data Structures_, _Communications of the ACM_, 23(4):229–239, 1980. DOI: `10.1145/358841.358852`。[笛卡尔树原论文](https://raw.githubusercontent.com/tamnd/algorithm/main/nodes/graphs/tree-algorithms/cartesian-tree/node.md#1)[修正版](https://luc.devroye.org/CartesianTrees-McGillUniversity-2022.pdf?_x_tr_sch=http#1#2#1)
+
+PS:CP-Algorithms 的 Treap 页面本质就是笛卡尔树（Treap 即随机优先级笛卡尔树）。[连接](https://cp-algorithms.com/data_structures/treap.html)笛卡尔树与 RMQ、LCA、直方图最大矩形等问题紧密相关。
+ **LeetCode 84（Largest Rectangle in Histogram）** 和 **LeetCode 85（Maximal Rectangle）** 
+CF 上笛卡尔树常见于**区间最值 + 分治**类题，可在 `problemset` 中按 `cartesian tree` 或 `divide and conquer` 标签筛选。
+
+
+左偏树
+Crane, _Linear Lists and Priority Queues as Balanced Binary Trees_, PhD thesis, Stanford University, 1972, STAN-CS-72-259。[论文链接](https://raw.githubusercontent.com/tamnd/algorithm/main/nodes/data-structures/heaps/leftist-heap/node.md#1)
+
+PS:左偏树核心是 **`dist`（零路径长）** 和 **`merge`** 操作，论文和常见竞赛教程均有覆盖。
+CF 上可并堆题目通常以 **“mergeable heap” + 贪心 / 树上问题**出现。
+可在 `problemset` 中搜索 `leftist tree` 或 `mergeable heap`。
+
+
+
+
+线段树
+**CP-Algorithms: Segment Tree** [网址](https://codeforces.com/topic/147920/ru2?mobile=false&locale=en)
+**Codeforces 博客 “Everything About Segment Trees”** 和 **“Efficient and Easy Segment Trees”** [CF链接](https://raw.githubusercontent.com/AlgoWiki/AlgoWiki/4049ea81653a571c67cd469059a18ba1692e367e/wiki/Segment%20tree.md)
+**洛谷《别样的线段树大战》线段树二分、维护单调栈等较深内容。**[洛谷连接](https://www.luogu.com.cn/article/qkpv0t0i#2)
+
+线段树
+**LeetCode 线段树 / 树状数组题目合集**：[合集](https://leetcode.cn/problem-list/OoXBpRWq/)
+ **307. Range Sum Query – Mutable** — 线段树 / BIT 模板题。[307](https://leetcode.cn/problems/range-sum-query-mutable/solutions/1396800/a-zheng-xian-duan-shu-mo-ba-by-azhengbot-cd7z/)
+ **315. Count of Smaller Numbers After Self** — 线段树 / BIT / 归并。      
+ **493. Reverse Pairs** — 树状数组 / 线段树。      
+ **218. The Skyline Problem** — 线段树 / 扫描线。[218](https://raw.githubusercontent.com/commodus/leetcode-1/8ea1c34b3a3d8808f24cff695eef53f3e9995e76/tag/segment-tree/README.md#1)
+ [线段树讨论区](https://leetcode.cn/discuss/post/H4aMOn/?__cf_chl_tk=vQDHQlON8m8v9Pb2QMVR73DW.ImiPY9RNhCFxhcMItw-1769962945-1.0.1.1-_WKM29k6R6gM0w09S60QDyeYN2lCW_SyxTVSQcMbL6k)
+CF 博客 **“Segment Trees (Practice problems and doubts)”**  `703D`、`719E`、`707E`。[网址](https://codeforces.com/topic/51207/diff/en1/en2?locale=en&mobile=false)
+**CF 经典列表**`339D`（Xenia and Bit Operations）、`356A`（Knight Tournament）、`292E`（Copying Data）、`383C`（Propagating tree）。[网址](https://codeforces.com/blog/entry/22616?mobile=true&locale=ru)
+**Segment Tree Beats**  `438D`（The Child and Sequence）。[438D](https://raw.githubusercontent.com/mtuann/competitive-programming-cpp/refs/heads/main/docs/external-problem-index.md#3)
+
+树状数组
+CP-Algorithms 独立的 Fenwick Tree 页面。
+**303. Range Sum Query – Immutable**[303](https://raw.githubusercontent.com/itcharge/LeetCode-Py/a050fd43e43358b7ee5b0d7f48872e615ca57d73/Contents/07.Tree/04.Binary-Indexed-Tree/02.Binary-Indexed-Tree-List.md#1)
+**307. Range Sum Query – Mutable**。[307](https://raw.githubusercontent.com/itcharge/LeetCode-Py/a050fd43e43358b7ee5b0d7f48872e615ca57d73/Contents/07.Tree/04.Binary-Indexed-Tree/02.Binary-Indexed-Tree-List.md#1)
+**315. Count of Smaller Numbers After Self**。[315](https://raw.githubusercontent.com/itcharge/LeetCode-Py/a050fd43e43358b7ee5b0d7f48872e615ca57d73/Contents/07.Tree/04.Binary-Indexed-Tree/02.Binary-Indexed-Tree-List.md#1)
+**493. Reverse Pairs**。[493](https://raw.githubusercontent.com/commodus/leetcode-1/56bb2ab70c8f0fb0961065c444a714e508fdab27/tag/binary-indexed-tree/README.md#1)
+**673. Number of Longest Increasing Subsequence**[673](https://raw.githubusercontent.com/itcharge/LeetCode-Py/a050fd43e43358b7ee5b0d7f48872e615ca57d73/Contents/07.Tree/04.Binary-Indexed-Tree/02.Binary-Indexed-Tree-List.md#1)
+
+区间树
+MIT 6.851 课程笔记中 interval trees 的专门章节（`courses.csail.mit.edu/6.851/`）。
+Wikipedia “Interval tree” 条目对 centered interval tree 和 augmented tree 两种设计有清晰说明。
+LeetCode **715. Range Module**、**729. My Calendar I**、**731. My Calendar II**
+
+线索二叉树
+线索二叉树在经典教材（如严蔚敏《数据结构》）中完整章节
+阿里云开发者社区、CSDN 上的“线索二叉树全解析”“中序线索化与遍历”文章。[](https://www.aliyun.com/sswb/1229863_1.html)[](https://www.aliyun.com/sswb/1670645.html)
+ 一篇较具体的 LC 关联文章：**《线索二叉树不需要栈或者别的辅助空间，完成二叉树的中序遍历》**[](https://www.cnblogs.com/felixfang/p/3667764.html#1)LeetCode **94. Binary Tree Inorder Traversal**[](https://www.cnblogs.com/felixfang/p/3667764.html#1)
+
+
+ 哈夫曼树 / 哈夫曼编码
+Huffman, _A Method for the Construction of Minimum-Redundancy Codes_, _Proceedings of the IRE_, 40(9):1098–1101, 1952. PDF: `compression.ru/download/articles/huff/huffman_1952_minimum-redundancy-codes.pdf`。[](https://en.wikipedia.org/api/rest_v1/page/pdf/Data_compression#4#5#4)
+**LeetCode1167. Minimum Cost to Connect Sticks** 
+
+
+字典树
+Fredkin, _Trie Memory_, _Communications of the ACM_, 3(9):490–499, 1960. DOI: `10.1145/367390.367400`。[](https://dl.acm.org/doi/10.1145/367390.367400#1)[](https://acm-stag.literatumonline.com/doi/10.1145/367390.367400)[](http://mi.eng.cam.ac.uk/~wjb31/ppubs/jpino2015HieroRefinementsThesis.pdf?_x_tr_sch=http#25#26#25)
+LeetCode **208. Implement Trie**、**211. Design Add and Search Words Data Structure**、**212. Word Search II** 
+
+ B 树 
+Bayer & McCreight, _Organization and Maintenance of Large Ordered Indexes_, _Acta Informatica_, 1(3):173–189, 1972。[](https://www.universalis.fr/encyclopedie/systemes-informatiques-systemes-de-gestion-de-bases-de-donnees/9-bibliographie/)[](https://www.mendeley.com/catalogue/55201bbe-a204-3afb-9fbb-f1681a708a5b/)
+
+
+哈希树
+Merkle, _A Digital Signature Based on a Conventional Encryption Function_, CRYPTO '87, pp. 369–378。[](http://reports-archive.adm.cs.cmu.edu/anon/anon/home/ftp/home/anon/usr/ftp/2003/CMU-CS-03-144.pdf#29#29#29)
